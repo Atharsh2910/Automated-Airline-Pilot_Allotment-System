@@ -1,0 +1,19 @@
+{
+  "simulation_name": "DGCA 2026 Proposed Amendments",
+  "rules": {
+    "max_weekly_flight_hours": 35.0,
+    "min_rest_period_hours": 12.0,
+    "max_night_duty_hours": 6.0,
+    "max_consecutive_night_duties": 1,
+    "night_landings_cap": 1,
+    "recency_threshold_days": 15
+  },
+  "baseline_rules": {
+    "max_weekly_flight_hours": 45.0,
+    "min_rest_period_hours": 8.0,
+    "max_night_duty_hours": 8.0,
+    "max_consecutive_night_duties": 2,
+    "night_landings_cap": 2,
+    "recency_threshold_days": 30
+  }
+}

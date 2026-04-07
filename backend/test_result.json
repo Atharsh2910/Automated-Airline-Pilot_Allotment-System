@@ -1,0 +1,9 @@
+{
+  "success": false,
+  "natural_query": "Find all captains",
+  "generated_sql": "",
+  "explanation": "LangChain pipeline error: 'Input to ChatPromptTemplate is missing variables {\\'\\\\n  \"sql\"\\'}.  Expected: [\\'\\\\n  \"sql\"\\', \\'max_results\\', \\'query\\'] Received: [\\'query\\', \\'max_results\\']\\nNote: if you intended {\\n  \"sql\"} to be part of the string and not a variable, please escape it with double curly braces like: \\'{{\\n  \"sql\"}}\\'.\\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/INVALID_PROMPT_INPUT '",
+  "results": [],
+  "result_count": 0,
+  "execution_time_ms": 2037.4
+}

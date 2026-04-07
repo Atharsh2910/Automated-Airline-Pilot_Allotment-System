@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-flight-900 text-slate-100 font-sans tracking-wide;
+  }
+}
+
+/* Custom scrollbar for chat engine */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(11, 26, 42, 0.5); 
+}
+::-webkit-scrollbar-thumb {
+  background: #3A609E; 
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #527DC2; 
+}
+
+/* Glassmorphism utilities */
+.glass-panel {
+  @apply bg-flight-800/80 backdrop-blur-md border border-flight-700/50 shadow-xl;
+}

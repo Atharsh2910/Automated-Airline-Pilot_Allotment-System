@@ -1,0 +1,119 @@
+{
+  "regulation_set_id": "MOCK-DGCA-2026-STRICT",
+  "name": "Proposed DGCA Regulations 2026 (Strict Mode)",
+  "description": "Simulated stricter regulations for demonstration purposes. These rules are tighter than current DGCA Nov 2025 rules.",
+  "effective_date": "2026-06-01",
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "MR001",
+      "category": "hours",
+      "title": "Maximum Weekly Flight Hours",
+      "description": "Reduce maximum weekly flight hours from 45 to 36 hours",
+      "parameter": "max_weekly_flight_hours",
+      "current_value": 45,
+      "proposed_value": 36,
+      "unit": "hours",
+      "impact": "HIGH"
+    },
+    {
+      "id": "MR002",
+      "category": "hours",
+      "title": "Maximum Daily Flight Hours",
+      "description": "Reduce maximum daily flight hours from 10 to 8 hours",
+      "parameter": "max_daily_flight_hours",
+      "current_value": 10,
+      "proposed_value": 8,
+      "unit": "hours",
+      "impact": "MEDIUM"
+    },
+    {
+      "id": "MR003",
+      "category": "rest",
+      "title": "Minimum Rest Between Duties",
+      "description": "Increase minimum rest between duties from 8 to 12 hours",
+      "parameter": "min_rest_hours_between_duties",
+      "current_value": 8,
+      "proposed_value": 12,
+      "unit": "hours",
+      "impact": "HIGH"
+    },
+    {
+      "id": "MR004",
+      "category": "rest",
+      "title": "Weekly Continuous Rest",
+      "description": "Increase weekly continuous rest from 48 to 60 hours",
+      "parameter": "weekly_continuous_rest_hours",
+      "current_value": 48,
+      "proposed_value": 60,
+      "unit": "hours",
+      "impact": "MEDIUM"
+    },
+    {
+      "id": "MR005",
+      "category": "rest",
+      "title": "Maximum Consecutive Duty Days",
+      "description": "Reduce maximum consecutive duty days from 14 to 7 days",
+      "parameter": "max_consecutive_duty_days",
+      "current_value": 14,
+      "proposed_value": 7,
+      "unit": "days",
+      "impact": "HIGH"
+    },
+    {
+      "id": "MR006",
+      "category": "night_ops",
+      "title": "Maximum Night Landings Per Night",
+      "description": "Reduce maximum night landings from 2 to 1 per night",
+      "parameter": "max_night_landings_per_night",
+      "current_value": 2,
+      "proposed_value": 1,
+      "unit": "count",
+      "impact": "LOW"
+    },
+    {
+      "id": "MR007",
+      "category": "night_ops",
+      "title": "Maximum Flight Time at Night",
+      "description": "Reduce maximum night flight time from 8 to 6 hours",
+      "parameter": "max_flight_time_night_hours",
+      "current_value": 8,
+      "proposed_value": 6,
+      "unit": "hours",
+      "impact": "MEDIUM"
+    },
+    {
+      "id": "MR008",
+      "category": "night_ops",
+      "title": "Maximum Consecutive Night Duties",
+      "description": "Reduce maximum consecutive night duties from 2 to 1 night",
+      "parameter": "max_consecutive_night_duties",
+      "current_value": 2,
+      "proposed_value": 1,
+      "unit": "nights",
+      "impact": "LOW"
+    },
+    {
+      "id": "MR009",
+      "category": "risk",
+      "title": "Risk Score Allocation Threshold",
+      "description": "Lower allocatable risk score threshold from 40 to 30",
+      "parameter": "max_allocatable_risk_score",
+      "current_value": 40,
+      "proposed_value": 30,
+      "unit": "score",
+      "impact": "HIGH"
+    },
+    {
+      "id": "MR010",
+      "category": "recency",
+      "title": "Recency Check Period",
+      "description": "Reduce recency threshold from 30 days to 15 days without a flight",
+      "parameter": "recency_threshold_days",
+      "current_value": 30,
+      "proposed_value": 15,
+      "unit": "days",
+      "impact": "MEDIUM"
+    }
+  ]
+}

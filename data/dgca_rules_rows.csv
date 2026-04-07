@@ -1,0 +1,9 @@
+rule_id,description,category
+9,Max Flight Duty Time 13 hrs depending on start time and sectors,Duty Time
+10,Minimum rest period: 12 hrs or equal to preceding duty period,Rest
+11,Max 60 duty hours in any 7 consecutive days,Duty Time
+12,Max 100 flight hours in 28 consecutive days,Flight Time
+13,Max 1000 flight hours in 365 days,Flight Time
+14,Night duty restrictions reduce allowable duty period,Duty Time
+15,Minimum weekly rest of 36 consecutive hours,Rest
+16,Augmented crew required for ultra long haul flights,Crew Requirement
