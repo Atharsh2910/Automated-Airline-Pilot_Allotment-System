@@ -1,46 +1,49 @@
+// Fixed NLQuery file
 import React, { useState } from 'react';
-import axios from 'axios';
-import { Code, Table, Play } from 'lucide-react';
+import { Code, Table, Play, AlertTriangle } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useUIState } from '../context/UIContext';
+import { submitNLQuery } from '@/pilotApi';
 
 const NLQuery: React.FC = () => {
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const { nlQueryText, setNlQueryText } = useUIState();
+  const [triggerQuery, setTriggerQuery] = useState(false);
 
-  const handleQuery = async () => {
-    if (!query.trim()) return;
-    setLoading(true);
-    try {
-      const res = await axios.post('http://localhost:8000/api/v1/nl-query', { query });
-      setResult(res.data);
-      setLoading(false);
-    } catch (err) {
-      console.error(err);
-      setLoading(false);
-      alert('Error executing NL query');
-    }
+  // useQuery will cache the results based on the query string.
+  // Manually refetching or triggering is handled by the queryKey.
+  const { data: result, isLoading, refetch, isError } = useQuery({
+    queryKey: ['nl-query-result', nlQueryText],
+    queryFn: () => submitNLQuery(nlQueryText),
+    enabled: triggerQuery, 
+    staleTime: Infinity, 
+  });
+
+  const handleQuery = () => {
+    if (!nlQueryText.trim()) return;
+    setTriggerQuery(true);
+    refetch();
   };
 
   return (
     <div className="p-10 max-w-7xl mx-auto">
       <header className="mb-10">
         <h1 className="text-3xl font-bold text-white mb-2">Natural Language Query</h1>
-        <p className="text-slate-400">Query the pilot database using plain English. Groq will generate the SQL and execute it.</p>
+        <p className="text-slate-400">Query the pilot database using natural language!</p>
       </header>
 
       <div className="glass-panel p-8 rounded-2xl mb-8 flex flex-col items-center">
         <textarea
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={nlQueryText}
+          onChange={(e) => setNlQueryText(e.target.value)}
           placeholder="e.g., 'Find A320 pilots with > 1000 flight hours' or 'Who is available for a flight tonight?'"
           className="w-full bg-slate-800/40 border border-slate-700 rounded-xl p-6 text-white text-lg focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all min-h-[120px] mb-6"
         />
         <button
           onClick={handleQuery}
-          disabled={loading}
+          disabled={isLoading}
           className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl flex items-center gap-3 font-bold text-lg transition-all disabled:opacity-50"
         >
-          {loading ? (
+          {isLoading ? (
             <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
           ) : (
             <Play size={20} fill="currentColor" />
@@ -48,6 +51,13 @@ const NLQuery: React.FC = () => {
           Execute Query
         </button>
       </div>
+
+      {isError && (
+        <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-6 text-rose-400 mb-8 flex items-center gap-3">
+          <AlertTriangle size={20} />
+          <span>Error executing query. Please check your connectivity and try again.</span>
+        </div>
+      )}
 
       {result && (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">

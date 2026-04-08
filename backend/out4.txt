@@ -1,0 +1,6 @@
+Natural Query: Find 5 pilots who are captains
+Generated SQL: Error
+Justification: Failed to process query: {'message': 'Could not find the function public.exec_query(query_text) in the schema cache', 'code': 'PGRST202', 'hint': None, 'details': 'Searched for the function public.exec_query with parameter query_text or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.'}
+Results count: 0
+Sample Results: []
+Error: "{'message': 'Could not find the function public.exec_query(query_text) in the schema cache', 'code': 'PGRST202', 'hint': None, 'details': 'Searched for the function public.exec_query with parameter query_text or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.'}"

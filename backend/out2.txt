@@ -1,0 +1,6 @@
+Natural Query: Find 5 pilots who are captains
+Generated SQL: Error
+Justification: Failed to process query: "Input to ChatPromptTemplate is missing variables {'schema'}.  Expected: ['question', 'schema'] Received: ['question']\nNote: if you intended {schema} to be part of the string and not a variable, please escape it with double curly braces like: '{{schema}}'.\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/INVALID_PROMPT_INPUT "
+Results count: 0
+Sample Results: []
+Error: '"Input to ChatPromptTemplate is missing variables {\'schema\'}.  Expected: [\'question\', \'schema\'] Received: [\'question\']\\nNote: if you intended {schema} to be part of the string and not a variable, please escape it with double curly braces like: \'{{schema}}\'.\\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/INVALID_PROMPT_INPUT "'

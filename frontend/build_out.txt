@@ -1,0 +1,6 @@
+
+> pilot-allocation-frontend@1.0.0 build
+> tsc && vite build
+
+tsconfig.json(28,18): error TS6306: Referenced project 'C:/Users/athar/Desktop/PILOT_ALLOCATION_SYSTEM/frontend/tsconfig.node.json' must have setting "composite": true.
+tsconfig.json(28,18): error TS6310: Referenced project 'C:/Users/athar/Desktop/PILOT_ALLOCATION_SYSTEM/frontend/tsconfig.node.json' may not disable emit.

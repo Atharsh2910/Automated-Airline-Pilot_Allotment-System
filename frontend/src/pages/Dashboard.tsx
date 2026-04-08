@@ -1,28 +1,38 @@
-import { useState, useEffect } from 'react';
-import { Users, AlertTriangle, CheckCircle2, Plane, Clock } from 'lucide-react';
-import { getDashboardStats } from '../api';
+import { Users, AlertTriangle, CheckCircle2, Plane, Clock, Zap, ZapOff } from 'lucide-react';
+import { getDashboardStats, toggleSimulation, getSimulationStatus } from '../pilotApi';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    getDashboardStats().then(data => {
-      setStats(data);
-      setLoading(false);
-    }).catch(err => {
-      console.error(err);
-      setLoading(false);
-    });
-  }, []);
+  const { data: stats, isLoading } = useQuery({
+    queryKey: ['dashboard_stats'],
+    queryFn: getDashboardStats,
+  });
 
-  if (loading) {
+  const { data: simStatus } = useQuery({
+    queryKey: ['simulation_status'],
+    queryFn: getSimulationStatus,
+  });
+
+  const mutation = useMutation({
+    mutationFn: (active: boolean) => toggleSimulation(active),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dashboard_stats'] });
+      queryClient.invalidateQueries({ queryKey: ['simulation_status'] });
+      queryClient.invalidateQueries({ queryKey: ['regulations'] });
+    },
+  });
+
+  if (isLoading && !stats) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="w-8 h-8 border-4 border-flight-500 border-t-white rounded-full animate-spin"></div>
+      <div className="flex h-full items-center justify-center py-20">
+        <div className="w-10 h-10 border-4 border-flight-500 border-t-white rounded-full animate-spin"></div>
       </div>
     );
   }
+
+  const isSimActive = simStatus?.active || stats?.active_rule_set?.includes('Active');
 
   const statCards = [
     { label: 'Total Pilots', value: stats?.total_pilots || 0, icon: Users, color: 'text-blue-400', bg: 'bg-blue-400/10' },
@@ -38,9 +48,26 @@ export default function Dashboard() {
           <h1 className="text-3xl font-bold text-white mb-2">Pilot Analytics Dashboard</h1>
           <p className="text-slate-400">DGCA compliance metrics and global overview.</p>
         </div>
-        <div className="text-right">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Active Regulatory Framework</span>
-          <p className="text-flight-400 font-bold">{stats?.active_rule_set || 'Standard DGCA Regulations'}</p>
+        <div className="flex items-end gap-6">
+          <button 
+            onClick={() => mutation.mutate(!isSimActive)}
+            disabled={mutation.isPending}
+            className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-bold transition-all border ${
+              isSimActive 
+                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20' 
+                : 'bg-slate-800/50 text-slate-400 border-slate-700 hover:bg-slate-700/50'
+            }`}
+          >
+            {isSimActive ? <Zap size={18} /> : <ZapOff size={18} />}
+            {mutation.isPending ? 'Switching...' : (isSimActive ? 'SIMULATION ACTIVE' : 'ENABLE SIMULATION')}
+          </button>
+          
+          <div className="text-right">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Active Regulatory Framework</span>
+            <p className={`font-bold transition-colors ${isSimActive ? 'text-amber-400' : 'text-flight-400'}`}>
+              {stats?.active_rule_set || 'Standard DGCA Regulations'}
+            </p>
+          </div>
         </div>
       </header>
 
@@ -76,16 +103,24 @@ export default function Dashboard() {
               <div key={i} className="flex justify-between items-center p-4 rounded-xl bg-flight-800/50 border border-flight-700/50 hover:bg-flight-700/30 transition-colors">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center font-bold text-white border border-slate-700">
-                    {flight.flight_number.substring(0, 2)}
+                    {(flight.flight_number || 'AI').substring(0, 2)}
                   </div>
                   <div>
                     <h4 className="font-bold text-white">{flight.flight_number}</h4>
-                    <p className="text-sm text-slate-400">{flight.routes?.source} → {flight.routes?.destination}</p>
+                    <p className="text-sm text-slate-400">{flight.routes?.source || 'N/A'} → {flight.routes?.destination || 'N/A'}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-medium text-white">{new Date(flight.departure_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-                  <p className="text-xs text-slate-400">{new Date(flight.departure_time).toLocaleDateString()}</p>
+                <div className="text-right flex items-center gap-4">
+                  <div>
+                    <p className="font-medium text-white">{flight.departure_time ? new Date(flight.departure_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}</p>
+                    <p className="text-xs text-slate-400">{flight.departure_time ? new Date(flight.departure_time).toLocaleDateString() : 'N/A'}</p>
+                  </div>
+                  <button 
+                    onClick={() => window.location.href = `/chat?flight=${flight.flight_number}`}
+                    className="bg-flight-600 hover:bg-flight-500 text-white text-xs px-4 py-2 rounded-lg font-bold transition-colors"
+                  >
+                    Allot Pilot
+                  </button>
                 </div>
               </div>
             ))}
@@ -102,10 +137,10 @@ export default function Dashboard() {
               <div key={i} className="flex justify-between items-center p-4 rounded-xl bg-flight-800/50 border border-flight-700/50">
                 <div>
                   <h4 className="font-bold text-white flex items-center gap-2">
-                    {alloc.pilots?.name}
-                    <span className="text-xs px-2 py-0.5 rounded-md bg-flight-600 text-flight-100">{alloc.pilots?.rank}</span>
+                    {alloc.pilots?.name || 'Unknown Pilot'}
+                    <span className="text-xs px-2 py-0.5 rounded-md bg-flight-600 text-flight-100">{alloc.pilots?.rank || 'Rank'}</span>
                   </h4>
-                  <p className="text-sm text-slate-400 mt-1">Flight {alloc.flights?.flight_number} • {alloc.flights?.routes?.source}</p>
+                  <p className="text-sm text-slate-400 mt-1">Flight {alloc.flights?.flight_number || 'N/A'} • {alloc.flights?.routes?.source || 'N/A'}</p>
                 </div>
                 <div>
                   <span className={`px-3 py-1 rounded-full text-xs font-bold ${alloc.status === 'Confirmed' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/20' :

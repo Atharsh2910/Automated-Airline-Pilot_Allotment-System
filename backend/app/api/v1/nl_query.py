@@ -50,5 +50,5 @@ async def get_schema():
 @router.get("/examples", response_model=list)
 async def get_examples():
     """Return few-shot NL query examples."""
-    from app.services.nl_to_sql import FEW_SHOT_EXAMPLES
-    return [{"input": ex["input"]} for ex in FEW_SHOT_EXAMPLES]
+    from app.services.nl_to_sql import FEW_SHOT_EXAMPLES_API
+    return [{"input": ex["input"]} for ex in FEW_SHOT_EXAMPLES_API]

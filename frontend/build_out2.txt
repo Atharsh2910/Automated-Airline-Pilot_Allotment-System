@@ -1,0 +1,5 @@
+
+> pilot-allocation-frontend@1.0.0 build
+> tsc && vite build
+
+src/pages/ChatEngine.tsx(3,68): error TS6133: 'AlertTriangle' is declared but its value is never read.

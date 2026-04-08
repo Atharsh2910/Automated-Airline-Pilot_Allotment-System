@@ -108,9 +108,13 @@ def generate_pilot_justification(
 
 # ─── Supabase Data Helpers ───────────────────────────────────────────────────
 
-def get_flight_details(flight_id: int) -> Optional[Dict]:
+def get_flight_details(flight_identifier: str) -> Optional[Dict]:
     db = get_supabase_admin()
-    res = db.from_("flights").select("*, aircraft(model), routes(source, destination)").eq("flight_id", flight_id).single().execute()
+    if str(flight_identifier).isdigit():
+        res = db.from_("flights").select("*, aircraft(model), routes(source, destination)").eq("flight_id", int(flight_identifier)).single().execute()
+    else:
+        res = db.from_("flights").select("*, aircraft(model), routes(source, destination)").eq("flight_number", str(flight_identifier).upper()).single().execute()
+        
     if not res.data:
         return None
     
@@ -130,15 +134,16 @@ def get_all_pilots() -> List[Dict]:
 
 
 def find_eligible_pilots(
-    flight_id: int,
+    flight_identifier: str,
     recalculate_risk: bool = False,
     generate_justifications: bool = True,
 ) -> Dict:
-    flight = get_flight_details(flight_id)
+    flight = get_flight_details(flight_identifier)
     if not flight:
-        return {"success": False, "error": f"Flight {flight_id} not found"}
+        return {"success": False, "error": f"Flight {flight_identifier} not found"}
 
     flight_info = {
+        "flight_id": flight.get("flight_id"),
         "flight_number": flight.get("flight_number"),
         "departure_time": str(flight.get("departure_time", "")),
         "aircraft_model": flight.get("aircraft_model"),

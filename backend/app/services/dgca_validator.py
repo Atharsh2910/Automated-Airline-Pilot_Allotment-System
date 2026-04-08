@@ -142,11 +142,47 @@ def get_all_regulations() -> List[Dict]:
     """Return effective regulations based on current rule set."""
     rules = get_current_rules()
     name = get_rule_set_name()
+    is_sim = "Proposed" in name
     
     return [
-        {"rule_id": "R1", "description": f"Maximum weekly flight hours: {rules.get('max_weekly_flight_hours')}h", "category": "hours", "source": name},
-        {"rule_id": "R2", "description": f"Minimum rest period: {rules.get('min_rest_period_hours')}h", "category": "rest", "source": name},
-        {"rule_id": "R3", "description": f"Max night duty time: {rules.get('max_night_duty_hours')}h", "category": "night_ops", "source": name},
-        {"rule_id": "R4", "description": f"Night landings cap: {rules.get('night_landings_cap')}", "category": "night_ops", "source": name},
-        {"rule_id": "R5", "description": f"Flight recency threshold: {rules.get('recency_threshold_days')} days", "category": "compliance", "source": name},
+        {
+            "rule_id": "R1", 
+            "description": f"Maximum weekly flight hours: {rules.get('max_weekly_flight_hours')}h", 
+            "category": "hours", 
+            "source": name,
+            "max_weekly_hours": rules.get('max_weekly_flight_hours'),
+            "is_simulation": is_sim
+        },
+        {
+            "rule_id": "R2", 
+            "description": f"Minimum rest period: {rules.get('min_rest_period_hours')}h", 
+            "category": "rest", 
+            "source": name,
+            "min_rest_hours": rules.get('min_rest_period_hours'),
+            "is_simulation": is_sim
+        },
+        {
+            "rule_id": "R3", 
+            "description": f"Max night duty time: {rules.get('max_night_duty_hours')}h", 
+            "category": "night_ops", 
+            "source": name,
+            "max_night_duty_hours": rules.get('max_night_duty_hours'),
+            "is_simulation": is_sim
+        },
+        {
+            "rule_id": "R4", 
+            "description": f"Night landings cap: {rules.get('night_landings_cap')}", 
+            "category": "night_ops", 
+            "source": name,
+            "night_landings_cap": rules.get('night_landings_cap'),
+            "is_simulation": is_sim
+        },
+        {
+            "rule_id": "R5", 
+            "description": f"Flight recency threshold: {rules.get('recency_threshold_days')} days", 
+            "category": "compliance", 
+            "source": name,
+            "recency_days": rules.get('recency_threshold_days'),
+            "is_simulation": is_sim
+        },
     ]

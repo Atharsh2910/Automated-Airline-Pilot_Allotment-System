@@ -1,118 +1,206 @@
 """
-Natural Language to SQL Agent using LangChain + Groq + Supabase (PostgreSQL)
+Natural Language to SQL Agent using LangChain + Groq/Gemini + SQLite (from CSVs)
 
 Architecture:
-  - ChatGroq LLM (llama3-70b-8192) for SQL generation
-  - Execution against Supabase via 'exec_query' RPC
+  - ChatGroq/Gemini LLM for SQL generation
+  - Execution against an in-memory SQLite database populated from CSVs in data/
   - Justification generated for results
 """
 
-import json
 import time
-from typing import Dict, List, Optional, Any
+import os
+import sqlite3
+import pandas as pd
+from typing import Dict, List, Any
 
 from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
 from app.config import settings
-from app.database import get_supabase_admin
 
+# Resolve DATA_DIR relative to this file's location for portability
+DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "data")
+DATA_DIR = os.path.normpath(DATA_DIR)
+
+# ─── Module-level Cache ───────────────────────────────────────────────────────
+# The SQLite connection and chain are built ONCE at startup and reused.
+_cached_conn: sqlite3.Connection | None = None
+_cached_schema: str | None = None
+_cached_chain = None
+_cached_justification_llm = None
+
+# ─── Data Initialization ─────────────────────────────────────────────────────
+
+def _get_db_schema() -> str:
+    """Cached schema - built once from CSV headers."""
+    global _cached_schema
+    if _cached_schema is not None:
+        return _cached_schema
+    
+    if not os.path.exists(DATA_DIR):
+        _cached_schema = "Table: empty_schema (no_data)\n"
+        return _cached_schema
+    
+    schema_lines = []
+    for file in sorted(os.listdir(DATA_DIR)):
+        if file.endswith('.csv'):
+            table_name = file.replace('_rows.csv', '').replace('.csv', '')
+            try:
+                df = pd.read_csv(os.path.join(DATA_DIR, file), nrows=0)
+                headers = df.columns.tolist()
+                schema_lines.append(f"Table: {table_name} ({', '.join(headers)})")
+            except Exception:
+                pass
+    _cached_schema = "\n    ".join(schema_lines)
+    return _cached_schema
+
+
+def _get_db_connection() -> sqlite3.Connection:
+    """Return a cached, persistent in-memory SQLite connection loaded from CSVs."""
+    global _cached_conn
+    if _cached_conn is not None:
+        return _cached_conn
+
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    if os.path.exists(DATA_DIR):
+        for file in sorted(os.listdir(DATA_DIR)):
+            if file.endswith('.csv'):
+                table_name = file.replace('_rows.csv', '').replace('.csv', '')
+                try:
+                    df = pd.read_csv(os.path.join(DATA_DIR, file))
+                    # Ensure flight_number column is stored as TEXT
+                    if 'flight_number' in df.columns:
+                        df['flight_number'] = df['flight_number'].astype(str)
+                    df.to_sql(table_name, conn, index=False, if_exists="replace")
+                except Exception as e:
+                    print(f"Warning: Could not load {file}: {e}")
+    _cached_conn = conn
+    return conn
+
+
+def _execute_sql_local(sql_query: str) -> List[dict]:
+    """Execute SQL against the cached in-memory SQLite database."""
+    conn = _get_db_connection()
+    try:
+        df_res = pd.read_sql_query(sql_query, conn)
+        return df_res.to_dict(orient="records")
+    except Exception as e:
+        raise RuntimeError(f"SQL execution error: {e}")
 
 # ─── NL to SQL Chain ─────────────────────────────────────────────────────────
 
-def _get_db_schema() -> str:
-    """
-    Returns the schema description for the pilot allocation system.
-    Tables: pilots, flights, aircraft, routes, rest_records, risk_scores, dgca_rules, allocations, users, roles
-    """
-    return """
-    Table: pilots (pilot_id INT, name TEXT, license_no TEXT, rank TEXT)
-    Table: aircraft (aircraft_id INT, tail_number TEXT, model TEXT, capacity INT)
-    Table: routes (route_id INT, source TEXT, destination TEXT, distance_km INT)
-    Table: flights (flight_id INT, flight_number TEXT, departure_time TIMESTAMP, arrival_time TIMESTAMP, aircraft_id INT, route_id INT)
-    Table: allocations (allocation_id INT, allocation_date DATE, status TEXT, pilot_id INT, rule_id INT, flight_id INT, managed_by INT)
-    Table: risk_scores (risk_id INT, score FLOAT, level TEXT, calculated_at TIMESTAMP, pilot_id INT)
-    Table: rest_records (rest_id INT, rest_start TIMESTAMP, rest_end TIMESTAMP, pilot_id INT)
-    Table: dgca_rules (rule_id INT, description TEXT, category TEXT)
-    """
-
-
 def _build_nl_sql_chain():
-    """Manual SQL generation chain using ChatPromptTemplate."""
+    """Cached NL→SQL chain - built once and reused for speed."""
+    global _cached_chain
+    if _cached_chain is not None:
+        return _cached_chain
+
     llm = ChatGroq(
         api_key=settings.groq_api_key,
-        model_name="llama3-70b-8192",
+        model_name="llama-3.3-70b-versatile",
         temperature=0,
     )
     
     schema = _get_db_schema()
     
     prompt = ChatPromptTemplate.from_template("""
-    You are an expert SQL generator for an airline pilot allocation system.
-    Database: PostgreSQL
-    
-    Schema:
-    {schema}
-    
-    Few-shot examples:
-    Queston: Find all captains with low risk scores
-    SQL: SELECT p.name, rs.score, rs.level FROM pilots p JOIN risk_scores rs ON p.pilot_id = rs.pilot_id WHERE p.rank = 'Captain' AND rs.level = 'LOW' ORDER BY rs.score ASC LIMIT 10;
-    
-    Question: List all flights from Delhi to Mumbai
-    SQL: SELECT f.flight_number, f.departure_time, r.source, r.destination FROM flights f JOIN routes r ON f.route_id = r.route_id WHERE r.source ILIKE '%Delhi%' AND r.destination ILIKE '%Mumbai%' ORDER BY f.departure_time ASC;
-    
-    RULES:
-    - Only generate SELECT queries.
-    - Output ONLY the raw SQL query, no markdown, no explanation.
-    - Use proper JOINs.
-    - Use ILIKE for case-insensitive text matching.
-    
-    Question: {question}
-    SQL:""")
+You are an expert SQL generator for an airline pilot allocation system.
+Database: SQLite
+
+Schema:
+{schema}
+
+Few-shot examples:
+Question: Find all captains with low risk scores
+SQL: SELECT p.name, rs.score, rs.level FROM pilots p JOIN risk_scores rs ON p.pilot_id = rs.pilot_id WHERE p.rank = 'Captain' AND rs.level = 'LOW' ORDER BY rs.score ASC LIMIT 10;
+
+Question: List all flights from Delhi to Mumbai
+SQL: SELECT f.flight_number, f.departure_time, r.source, r.destination FROM flights f JOIN routes r ON f.route_id = r.route_id WHERE r.source LIKE '%Delhi%' AND r.destination LIKE '%Mumbai%' ORDER BY f.departure_time ASC;
+
+Question: Show pilots with more than 100 flight hours
+SQL: SELECT p.name, p.rank, SUM(pfh.flight_hours) as total_hours FROM pilots p JOIN pilot_flight_history pfh ON p.pilot_id = pfh.pilot_id GROUP BY p.pilot_id, p.name, p.rank HAVING total_hours > 100 ORDER BY total_hours DESC LIMIT 20;
+
+RULES:
+- Only generate SELECT queries.
+- Output ONLY the raw SQL query, no markdown, no explanation, no backticks.
+- Use proper JOINs.
+- Use LIKE for case-insensitive text matching (SQLite).
+- flight_number column is stored as TEXT (e.g. 'AI171'), use quotes around values.
+
+Question: {question}
+SQL:""").partial(schema=schema)
     
     chain = prompt | llm | StrOutputParser()
+    
+    if hasattr(settings, 'gemini_api_key') and settings.gemini_api_key:
+        try:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            fallback_llm = ChatGoogleGenerativeAI(
+                google_api_key=settings.gemini_api_key,
+                model="gemini-1.5-flash",
+                temperature=0,
+            )
+            fallback_chain = prompt | fallback_llm | StrOutputParser()
+            chain = chain.with_fallbacks([fallback_chain])
+        except ImportError:
+            pass
+    
+    _cached_chain = chain
     return chain
 
 
 # ─── Justification Chain ─────────────────────────────────────────────────────
 
-def _generate_justification(query: str, sql: str, results: List[Any]) -> str:
-    """Generate a natural language explanation of the results."""
+def _get_justification_chain():
+    """Cached fast justification chain using small model."""
+    global _cached_justification_llm
+    if _cached_justification_llm is not None:
+        return _cached_justification_llm
+
     llm = ChatGroq(
         api_key=settings.groq_api_key,
-        model_name="llama3-8b-8192",
+        model_name="llama-3.1-8b-instant",
         temperature=0.3,
+        max_tokens=150,
     )
-    
-    prompt = ChatPromptTemplate.from_template("""
-    The user asked: "{query}"
-    The generated SQL was: "{sql}"
-    The database returned {count} rows.
-    Sample data: {sample}
-    
-    Write a concise (1-2 sentence) justification/summary explaining what these results mean in the context of the user's question.
-    """)
-    
+    prompt = ChatPromptTemplate.from_template(
+        'The user asked: "{query}"\n'
+        'SQL returned {count} rows. Sample: {sample}\n\n'
+        'Write 1-2 sentences explaining what these results show.'
+    )
     chain = prompt | llm | StrOutputParser()
-    
+
+    if hasattr(settings, 'gemini_api_key') and settings.gemini_api_key:
+        try:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            fallback_llm = ChatGoogleGenerativeAI(
+                google_api_key=settings.gemini_api_key,
+                model="gemini-1.5-flash",
+                temperature=0.3,
+            )
+            chain = chain.with_fallbacks([prompt | fallback_llm | StrOutputParser()])
+        except ImportError:
+            pass
+
+    _cached_justification_llm = chain
+    return chain
+
+
+def _generate_justification(query: str, sql: str, results: list) -> str:
+    """Generate a concise natural language explanation of the SQL results."""
+    chain = _get_justification_chain()
     sample = str(results[:3]) if results else "No data returned."
-    return chain.invoke({
-        "query": query,
-        "sql": sql,
-        "count": len(results),
-        "sample": sample
-    })
+    return chain.invoke({"query": query, "count": len(results), "sample": sample})
 
 
 # ─── Main NL Query Entry Point ────────────────────────────────────────────────
 
 def process_nl_query(query_str: str, max_results: int = 20) -> Dict:
     """
-    Process a natural language query: convert to SQL, execute via Supabase RPC, and justify.
+    Process a natural language query: convert to SQL, execute via local SQlite data, and justify.
     """
     start = time.time()
-    supabase = get_supabase_admin()
     
     try:
         # 1. Generate SQL
@@ -128,14 +216,8 @@ def process_nl_query(query_str: str, max_results: int = 20) -> Dict:
         if "limit" not in generated_sql.lower():
             generated_sql += f" LIMIT {max_results}"
 
-        # 2. Execute SQL via Supabase RPC 'exec_query'
-        # Note: 'exec_query' must be defined in Supabase SQL Editor as provided in backend/sql/exec_query.sql
-        rpc_res = supabase.rpc("exec_query", {"query_text": generated_sql}).execute()
-        
-        # Handling error in RPC return (if JSON contains error object)
-        rows = rpc_res.data
-        if isinstance(rows, dict) and "error" in rows:
-            raise Exception(f"PostgreSQL Error: {rows['error']}")
+        # 2. Execute SQL via Local In-Memory DB populated from CSVs
+        rows = _execute_sql_local(generated_sql)
         
         if not isinstance(rows, list):
             rows = []
@@ -161,7 +243,7 @@ def process_nl_query(query_str: str, max_results: int = 20) -> Dict:
         return {
             "success": False,
             "natural_query": query_str,
-            "generated_sql": "Error",
+            "generated_sql": "Error" if 'generated_sql' not in locals() else generated_sql,
             "explanation": f"Failed to process query: {str(e)}",
             "results": [],
             "result_count": 0,
@@ -170,7 +252,7 @@ def process_nl_query(query_str: str, max_results: int = 20) -> Dict:
         }
 
 # Constants for API documentation compatibility
-SCHEMA_DESCRIPTION = "Pilot System Database (PostgreSQL/Supabase)"
+SCHEMA_DESCRIPTION = "Pilot System Database (SQLite from CSVs)"
 DGCA_RULES_CONTEXT = "Standard DGCA flight and duty time limitations."
 FEW_SHOT_EXAMPLES_API = [
     {"input": "Find all captains with low risk scores"},

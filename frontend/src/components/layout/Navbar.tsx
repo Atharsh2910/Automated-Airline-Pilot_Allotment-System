@@ -39,8 +39,8 @@ const Navbar: React.FC = () => {
           A
         </div>
         <div>
-          <h1 className="font-bold text-lg tracking-tight">Antigravity Air</h1>
-          <p className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">Pilot Allotment System v1.0</p>
+          <h1 className="font-bold text-lg tracking-tight">Automated Pilot Allotment System</h1>
+          <p className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">Intelligent Copilot</p>
         </div>
       </div>
 

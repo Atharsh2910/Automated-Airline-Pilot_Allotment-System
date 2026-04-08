@@ -52,7 +52,7 @@ class DeclineRequest(BaseModel):
 
 @router.post("/find-pilots", response_model=dict)
 async def find_pilots_for_flight(
-    flight_id: int = Query(..., description="Flight ID to allocate pilots for"),
+    flight_identifier: str = Query(..., description="Flight ID or Number to allocate pilots for"),
     recalculate: bool = Query(False, description="Force recalculate risk scores"),
     justify: bool = Query(True, description="Generate AI justification for each pilot"),
 ):
@@ -65,7 +65,7 @@ async def find_pilots_for_flight(
     - LangChain/Groq AI justification explaining WHY each pilot is recommended or not
     """
     result = find_eligible_pilots(
-        flight_id,
+        flight_identifier,
         recalculate_risk=recalculate,
         generate_justifications=justify,
     )
