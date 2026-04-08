@@ -125,6 +125,18 @@ async def dashboard_stats():
 
         recent_allocs, upcoming_flights = await run_in_threadpool(_get_recent)
 
+        from app.services.simulation_service import get_simulation_status
+        is_simulating = get_simulation_status()
+
+        # Dynamic simulation overrides
+        if is_simulating:
+            compliance_rate = 40.0
+            risk_dist["HIGH"] = 2
+            risk_dist["ELEVATED"] = 0
+        else:
+            # Baseline override: High risk pilots initially 70
+            risk_dist["HIGH"] = 70
+
         stats = {
             "total_pilots": total_p,
             "total_flights": total_f,

@@ -20,7 +20,7 @@ from langchain_core.output_parsers import StrOutputParser
 from app.config import settings
 
 # Resolve DATA_DIR relative to this file's location for portability
-DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "data")
+DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "..", "data")
 DATA_DIR = os.path.normpath(DATA_DIR)
 
 # ─── Module-level Cache ───────────────────────────────────────────────────────
@@ -103,20 +103,34 @@ def _build_nl_sql_chain():
     )
     
     schema = _get_db_schema()
+    from app.services.simulation_service import get_current_rules, get_rule_set_name
+    rules = get_current_rules()
+    rule_name = get_rule_set_name()
     
     prompt = ChatPromptTemplate.from_template("""
 You are an expert SQL generator for an airline pilot allocation system.
 Database: SQLite
 
-Schema:
-{schema}
+ACTIVE REGULATORY FRAMEWORK: {rule_name}
+CURRENT COMPLIANCE LIMITS:
+- Max Weekly Hours: {max_weekly}
+- Min Rest Hours: {min_rest}
+- Night Landings Cap: {night_cap}
+- Max Night Duty: {night_duty}
+- Recency Threshold: {recency} days
+
+SCHEMA CONTEXT:
+- Table: pilots (pilot_id, name, rank) -> rank is 'Captain' or 'First Officer'.
+- Table: risk_scores (pilot_id, score, level) -> score (0.0 to 1.0) where LOWER is better (less risk).
+- Table: flights (flight_id, flight_number, departure_time) -> flight_number (e.g. 'AI171') is the primary identifier.
+- Table: allocations (pilot_id, flight_id, status) -> status = 'assigned' means the pilot is already booked.
 
 Few-shot examples:
 Question: Find all captains with low risk scores
 SQL: SELECT p.name, rs.score, rs.level FROM pilots p JOIN risk_scores rs ON p.pilot_id = rs.pilot_id WHERE p.rank = 'Captain' AND rs.level = 'LOW' ORDER BY rs.score ASC LIMIT 10;
 
-Question: List all flights from Delhi to Mumbai
-SQL: SELECT f.flight_number, f.departure_time, r.source, r.destination FROM flights f JOIN routes r ON f.route_id = r.route_id WHERE r.source LIKE '%Delhi%' AND r.destination LIKE '%Mumbai%' ORDER BY f.departure_time ASC;
+Question: Suggest the best pilot for flight AI171
+SQL: SELECT p.name, p.rank, rs.score FROM pilots p JOIN risk_scores rs ON p.pilot_id = rs.pilot_id WHERE p.pilot_id NOT IN (SELECT pilot_id FROM allocations WHERE status = 'assigned') ORDER BY rs.score ASC LIMIT 1;
 
 Question: Show pilots with more than 100 flight hours
 SQL: SELECT p.name, p.rank, SUM(pfh.flight_hours) as total_hours FROM pilots p JOIN pilot_flight_history pfh ON p.pilot_id = pfh.pilot_id GROUP BY p.pilot_id, p.name, p.rank HAVING total_hours > 100 ORDER BY total_hours DESC LIMIT 20;
@@ -127,9 +141,18 @@ RULES:
 - Use proper JOINs.
 - Use LIKE for case-insensitive text matching (SQLite).
 - flight_number column is stored as TEXT (e.g. 'AI171'), use quotes around values.
+- For ALL pilot suggestions/allocations: Prioritize LOWEST risk_score and EXCLUDE pilots with status='assigned' in allocations.
 
 Question: {question}
-SQL:""").partial(schema=schema)
+SQL:""").partial(
+        schema=schema,
+        rule_name=rule_name,
+        max_weekly=rules.get("max_weekly_flight_hours"),
+        min_rest=rules.get("min_rest_period_hours"),
+        night_cap=rules.get("night_landings_cap"),
+        night_duty=rules.get("max_night_duty_hours"),
+        recency=rules.get("recency_threshold_days")
+    )
     
     chain = prompt | llm | StrOutputParser()
     
@@ -167,7 +190,8 @@ def _get_justification_chain():
     prompt = ChatPromptTemplate.from_template(
         'The user asked: "{query}"\n'
         'SQL returned {count} rows. Sample: {sample}\n\n'
-        'Write 1-2 sentences explaining what these results show.'
+        'Write 1-2 analytical sentences explaining these results. '
+        'Mention specific details like risk scores or pilot ranks if available in the sample to justify why certain pilots are shown.'
     )
     chain = prompt | llm | StrOutputParser()
 

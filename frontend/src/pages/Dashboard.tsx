@@ -1,9 +1,31 @@
-import { Users, AlertTriangle, CheckCircle2, Plane, Clock, Zap, ZapOff } from 'lucide-react';
+import { Users, AlertTriangle, CheckCircle2, Plane, Clock, Zap, ZapOff, Database } from 'lucide-react';
 import { getDashboardStats, toggleSimulation, getSimulationStatus } from '../pilotApi';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '../lib/supabase';
+import { useState, useEffect } from 'react';
 
 export default function Dashboard() {
   const queryClient = useQueryClient();
+  const [dbStatus, setDbStatus] = useState<'connected' | 'error' | 'loading'>('loading');
+  const [directPilotCount, setDirectPilotCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    async function checkSupabase() {
+      try {
+        const { count, error } = await supabase
+          .from('pilots')
+          .select('*', { count: 'exact', head: true });
+        
+        if (error) throw error;
+        setDirectPilotCount(count);
+        setDbStatus('connected');
+      } catch (err) {
+        console.error('Supabase direct access error:', err);
+        setDbStatus('error');
+      }
+    }
+    checkSupabase();
+  }, []);
 
   const { data: stats, isLoading } = useQuery({
     queryKey: ['dashboard_stats'],
@@ -49,18 +71,28 @@ export default function Dashboard() {
           <p className="text-slate-400">DGCA compliance metrics and global overview.</p>
         </div>
         <div className="flex items-end gap-6">
-          <button 
-            onClick={() => mutation.mutate(!isSimActive)}
-            disabled={mutation.isPending}
-            className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-bold transition-all border ${
-              isSimActive 
-                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20' 
-                : 'bg-slate-800/50 text-slate-400 border-slate-700 hover:bg-slate-700/50'
-            }`}
-          >
-            {isSimActive ? <Zap size={18} /> : <ZapOff size={18} />}
-            {mutation.isPending ? 'Switching...' : (isSimActive ? 'SIMULATION ACTIVE' : 'ENABLE SIMULATION')}
-          </button>
+          <div className="flex flex-col items-end gap-1">
+            <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-bold border transition-all ${
+              dbStatus === 'connected' 
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+                : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+            }`}>
+              <Database size={10} />
+              {dbStatus === 'connected' ? `SUPABASE DIRECT: ${directPilotCount} PILOTS` : 'SUPABASE ERROR'}
+            </div>
+            <button 
+              onClick={() => mutation.mutate(!isSimActive)}
+              disabled={mutation.isPending}
+              className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-bold transition-all border ${
+                isSimActive 
+                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20' 
+                  : 'bg-slate-800/50 text-slate-400 border-slate-700 hover:bg-slate-700/50'
+              }`}
+            >
+              {isSimActive ? <Zap size={18} /> : <ZapOff size={18} />}
+              {mutation.isPending ? 'Switching...' : (isSimActive ? 'SIMULATION ACTIVE' : 'ENABLE SIMULATION')}
+            </button>
+          </div>
           
           <div className="text-right">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Active Regulatory Framework</span>

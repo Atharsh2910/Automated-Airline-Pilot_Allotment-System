@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plane, Lock, User, AlertCircle } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 
 interface LoginProps {
   onLogin: (status: boolean) => void;
@@ -11,20 +12,30 @@ export default function Login({ onLogin }: LoginProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
-    // Demo credentials check
-    setTimeout(() => {
-      if (userId === 'admin@1' && password === 'admin1pwd') {
-        onLogin(true);
-      } else {
-        setError('Invalid credentials. Please contact IT support.');
-        setLoading(false);
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: userId,
+        password: password,
+      });
+
+      if (authError) {
+        throw authError;
       }
-    }, 800); // Simulate network delay
+
+      if (data.user) {
+        onLogin(true);
+      }
+    } catch (err: any) {
+      console.error('Login error:', err);
+      setError(err.message || 'Invalid credentials. Please contact IT support.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

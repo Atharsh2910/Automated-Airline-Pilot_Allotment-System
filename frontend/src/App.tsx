@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import {
   Plane,
@@ -8,7 +8,8 @@ import {
   Code2,
   Settings,
   History as HistoryIcon,
-  FileText
+  FileText,
+  LogOut
 } from 'lucide-react';
 
 import Dashboard from './pages/Dashboard';
@@ -21,6 +22,7 @@ import Regulations from './pages/Regulations';
 import Navbar from './components/layout/Navbar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UIProvider } from './context/UIContext';
+import { supabase } from './lib/supabase';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -82,10 +84,21 @@ function Sidebar() {
         </Link>
       </nav>
 
-      <div className="p-6 border-t border-slate-800/50">
-        <button className="flex items-center gap-3 text-slate-500 hover:text-white transition-all w-full text-sm font-medium">
-          <Settings size={18} />
+      <div className="p-6 border-t border-slate-800/50 flex flex-col gap-3">
+        <button className="flex items-center gap-3 text-slate-500 hover:text-white transition-all w-full text-sm font-medium group">
+          <Settings size={18} className="group-hover:rotate-45 transition-transform" />
           Settings
+        </button>
+        <button 
+          onClick={async () => {
+            const { error } = await supabase.auth.signOut();
+            if (error) console.error('Error logging out:', error);
+            // The auth listener in App will handle state update
+          }}
+          className="flex items-center gap-3 text-rose-500/80 hover:text-rose-400 transition-all w-full text-sm font-bold mt-2"
+        >
+          <LogOut size={18} />
+          Sign Out
         </button>
       </div>
     </div>
@@ -94,6 +107,30 @@ function Sidebar() {
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoadingSession, setIsLoadingSession] = useState(true);
+
+  useEffect(() => {
+    // Check initial session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setIsAuthenticated(!!session);
+      setIsLoadingSession(false);
+    });
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAuthenticated(!!session);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (isLoadingSession) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-blue-500 border-t-white rounded-full animate-spin"></div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <Login onLogin={setIsAuthenticated} />;
